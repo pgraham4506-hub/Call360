@@ -84,8 +84,6 @@ import com.example.data.PinnedStickerEntity
 import com.example.data.StickerEntity
 import com.example.data.StudioSettings
 import com.example.network.RelayConnectionState
-import com.example.telecom.CarrierCallHelper
-import com.example.telecom.CarrierCallNotifier
 import com.example.ui.components.SphereViewport
 import com.example.ui.theme.CoffeeAmber
 import com.example.ui.theme.SignalCoral
@@ -605,20 +603,8 @@ fun LiveStudioScreen(
         IncomingCallSheet(
             incoming = incoming,
             cameraLabel = liveState.connectedCamera?.name ?: "360° Preview Sphere",
-            onAnswer360 = {
-                if (incoming.isCarrierCall) {
-                    val accepted = CarrierCallHelper.tryAcceptCarrierCall(context)
-                    CarrierCallNotifier.dismiss(context)
-                    if (!accepted) {
-                        onNotify("360° stream launched — grant Answer Phone Calls to auto-accept carrier audio")
-                    }
-                }
-                onAnswerIncomingCall()
-            },
-            onDecline = {
-                if (incoming.isCarrierCall) CarrierCallNotifier.dismiss(context)
-                onDeclineIncomingCall()
-            },
+            onAnswer360 = onAnswerIncomingCall,
+            onDecline = onDeclineIncomingCall,
             onOpenSystemDialer = {
                 runCatching {
                     context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${incoming.phoneNumber}")))
@@ -896,11 +882,7 @@ private fun IncomingCallSheet(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
-                    text = if (incoming.isCarrierCall) {
-                        "Source: $cameraLabel • Native carrier call detected via Telecom CallScreeningService."
-                    } else {
-                        "Source: $cameraLabel • Preview incoming call sheet (enable Native Carrier Intercept in Calls tab for real phone calls)."
-                    },
+                    text = "Source: $cameraLabel • Preview incoming call sheet (uses zero-permission ACTION_DIAL for system callbacks).",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(12.dp),

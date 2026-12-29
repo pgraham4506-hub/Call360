@@ -61,9 +61,14 @@ enum class CameraBrand(
     ),
 }
 
-enum class ConnectionMode(val label: String) {
+enum class ConnectionMode(
+    val label: String,
+    val isRemote: Boolean = false,
+) {
     WLAN_CLIENT("WLAN Client"),
     DIRECT_AP("Direct AP"),
+    REMOTE_VPN("Mesh VPN", isRemote = true),
+    REMOTE_HTTPS("Remote HTTPS", isRemote = true),
 }
 
 @Entity(tableName = "camera_profiles")

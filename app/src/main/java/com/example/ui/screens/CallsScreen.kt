@@ -2,9 +2,6 @@ package com.example.ui.screens
 
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
 import java.io.File
 import androidx.compose.foundation.BorderStroke
@@ -74,7 +71,6 @@ import com.example.data.CallRecordEntity
 import com.example.data.StudioSettings
 import com.example.network.OmniFlowRelayClient
 import com.example.network.RelayConnectionState
-import com.example.telecom.CarrierCallHelper
 import com.example.ui.theme.CoffeeAmber
 import com.example.ui.theme.SignalCoral
 import com.example.ui.theme.VerifiedEmerald
@@ -101,10 +97,8 @@ fun CallsScreen(
     onToggleWebServer: () -> Unit,
     onConnectRelay: (url: String, roomCode: String) -> Unit,
     onDisconnectRelay: () -> Unit,
-    onToggleCarrierIntercept: (Boolean) -> Unit,
     onDeleteRecord: (Long) -> Unit,
     onGoLive: () -> Unit,
-    onNotify: (String) -> Unit,
 ) {
     val context = LocalContext.current
     var showAddSheet by remember { mutableStateOf(false) }
@@ -112,27 +106,6 @@ fun CallsScreen(
     var relayUrl by remember(settings.relayServerUrl) { mutableStateOf(settings.relayServerUrl) }
     var roomCode by remember(settings.relayRoomCode) {
         mutableStateOf(settings.relayRoomCode.ifBlank { OmniFlowRelayClient.generateRoomCode() })
-    }
-    var interceptStatus by remember { mutableStateOf(CarrierCallHelper.inspectStatus(context)) }
-
-    val permissionsLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions(),
-    ) {
-        interceptStatus = CarrierCallHelper.inspectStatus(context)
-        if (interceptStatus.hasCallLog && interceptStatus.hasPhoneState) {
-            onNotify("Carrier call permissions granted")
-        } else {
-            onNotify("Grant Phone & Call Log permissions to read incoming caller numbers")
-        }
-    }
-
-    val roleLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult(),
-    ) {
-        interceptStatus = CarrierCallHelper.inspectStatus(context)
-        if (interceptStatus.hasScreeningRole) {
-            onNotify("Call 360 Call Screening Role active")
-        }
     }
 
     val filteredRecords = remember(callRecords, selectedFilter) {
@@ -312,93 +285,6 @@ fun CallsScreen(
                             Text(if (relayConnected || relayConnecting) "Leave" else "Join")
                         }
                     }
-                }
-            }
-        }
-
-        // Native Carrier-Level Call Intercept Card
-        item {
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(
-                    1.dp,
-                    if (interceptStatus.isReady) VerifiedEmerald.copy(alpha = 0.6f)
-                    else CoffeeAmber.copy(alpha = 0.55f),
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Native Carrier Call Intercept",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = if (interceptStatus.isReady) VerifiedEmerald else CoffeeAmber,
-                            )
-                            Text(
-                                text = if (interceptStatus.isReady) {
-                                    "Active • Incoming carrier calls trigger Answer-in-360° prompt"
-                                } else {
-                                    "Grant permissions & Call Screening Role to intercept carrier calls"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        androidx.compose.material3.Switch(
-                            checked = settings.carrierInterceptEnabled,
-                            onCheckedChange = onToggleCarrierIntercept,
-                            modifier = Modifier.testTag("carrier_intercept_toggle"),
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        InterceptStatusChip("Phone", interceptStatus.hasPhoneState)
-                        InterceptStatusChip("Call Log", interceptStatus.hasCallLog)
-                        InterceptStatusChip("Answer", interceptStatus.hasAnswerCalls)
-                        InterceptStatusChip("Alerts", interceptStatus.hasNotifications)
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                            InterceptStatusChip("Screening Role", interceptStatus.hasScreeningRole)
-                        }
-                    }
-
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = { permissionsLauncher.launch(CarrierCallHelper.requiredPermissions()) },
-                            modifier = Modifier.weight(1f).testTag("grant_carrier_permissions_button"),
-                        ) {
-                            Text("Grant Permissions")
-                        }
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                            OutlinedButton(
-                                onClick = {
-                                    val intent = CarrierCallHelper.createCallScreeningRoleIntent(context)
-                                    if (intent != null) {
-                                        runCatching { roleLauncher.launch(intent) }
-                                    } else {
-                                        onNotify("Call Screening Role unavailable on this device")
-                                    }
-                                },
-                                modifier = Modifier.weight(1f).testTag("enable_screening_role_button"),
-                            ) {
-                                Text("Set Role")
-                            }
-                        }
-                    }
-
-                    Text(
-                        text = "Note: Uses READ_CALL_LOG, READ_PHONE_STATE & ANSWER_PHONE_CALLS (ineligible for Google Play Creator Program).",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
         }
@@ -789,23 +675,6 @@ private fun CallHistoryCard(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun InterceptStatusChip(label: String, granted: Boolean) {
-    val accent = if (granted) VerifiedEmerald else MaterialTheme.colorScheme.onSurfaceVariant
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = if (granted) VerifiedEmerald.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(0.5.dp, accent.copy(alpha = 0.5f)),
-    ) {
-        Text(
-            text = "${if (granted) "✓" else "•"} $label",
-            style = MaterialTheme.typography.labelSmall,
-            color = accent,
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-        )
     }
 }
 

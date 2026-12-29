@@ -12,16 +12,9 @@
     <!-- Runtime permission requested only when unmuting mic or recording call audio -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
-    <!-- Native carrier-level incoming call interception (explicitly requested by user) -->
-    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
-    <uses-permission android:name="android.permission.READ_CALL_LOG" />
-    <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-
     <!-- Optional hardware features so app installs on tablets/devices without sensors or mic -->
     <uses-feature android:name="android.hardware.sensor.gyroscope" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
-    <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <application
         android:name=".SphereCastApp"
@@ -47,26 +40,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <!-- Native Telecom CallScreeningService (API 29+) -->
-        <service
-            android:name=".telecom.SphereCastCallScreeningService"
-            android:exported="true"
-            android:permission="android.permission.BIND_SCREENING_SERVICE">
-            <intent-filter>
-                <action android:name="android.telecom.CallScreeningService" />
-            </intent-filter>
-        </service>
-
-        <!-- Fallback BroadcastReceiver for incoming carrier call state changes -->
-        <receiver
-            android:name=".telecom.CarrierCallReceiver"
-            android:enabled="true"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.PHONE_STATE" />
-            </intent-filter>
-        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"

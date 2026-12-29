@@ -1,6 +1,5 @@
 package com.example
 
-import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -55,7 +54,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.telecom.CarrierCallNotifier
 import com.example.ui.screens.CallsScreen
 import com.example.ui.screens.CamerasScreen
 import com.example.ui.screens.LiveStudioScreen
@@ -91,27 +89,10 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
-        handleCarrierIntent(intent)
         setContent {
             SphereCastTheme {
                 SphereCastRoot(viewModel = viewModel)
             }
-        }
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        handleCarrierIntent(intent)
-    }
-
-    private fun handleCarrierIntent(intent: Intent?) {
-        if (intent?.getBooleanExtra(CarrierCallNotifier.EXTRA_FROM_CARRIER_CALL, false) == true) {
-            val callerName = intent.getStringExtra(CarrierCallNotifier.EXTRA_CALLER_NAME).orEmpty()
-            val phoneNumber = intent.getStringExtra(CarrierCallNotifier.EXTRA_CALLER_NUMBER).orEmpty()
-            val autoAnswer = intent.getBooleanExtra(CarrierCallNotifier.EXTRA_AUTO_ANSWER_360, false)
-            viewModel.handleIncomingCarrierCall(callerName, phoneNumber, autoAnswer)
-            intent.removeExtra(CarrierCallNotifier.EXTRA_FROM_CARRIER_CALL)
         }
     }
 }
@@ -139,14 +120,6 @@ private fun SphereCastRoot(viewModel: SphereCastViewModel) {
         val message = liveState.toastMessage ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(message)
         viewModel.clearToast()
-    }
-
-    LaunchedEffect(liveState.incomingCall?.isCarrierCall) {
-        if (liveState.incomingCall?.isCarrierCall == true) {
-            splashDismissed = true
-            forceShowSplash = false
-            currentTab = StudioDestination.LIVE
-        }
     }
 
     val showingSplash = forceShowSplash || (!splashDismissed && settings.showSplashOnLaunch)
@@ -294,10 +267,8 @@ private fun SphereCastRoot(viewModel: SphereCastViewModel) {
                                 onToggleWebServer = viewModel::toggleWebViewerServer,
                                 onConnectRelay = viewModel::connectRelay,
                                 onDisconnectRelay = viewModel::disconnectRelay,
-                                onToggleCarrierIntercept = viewModel::setCarrierInterceptEnabled,
                                 onDeleteRecord = viewModel::deleteCallRecord,
                                 onGoLive = { currentTab = StudioDestination.LIVE },
-                                onNotify = viewModel::showToast,
                             )
 
                             StudioDestination.STICKERS -> StickersScreen(

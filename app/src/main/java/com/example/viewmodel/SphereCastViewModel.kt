@@ -54,7 +54,6 @@ data class IncomingCallPreview(
     val callerName: String,
     val phoneNumber: String,
     val callReason: String,
-    val isCarrierCall: Boolean = false,
 )
 
 data class LiveStreamUiState(
@@ -468,45 +467,14 @@ class SphereCastViewModel(private val container: AppContainer) : ViewModel() {
     fun previewIncomingCall(
         callerName: String = "Alex Rivera",
         phoneNumber: String = "+1 (415) 555-0194",
-        isCarrierCall: Boolean = false,
     ) {
         _liveState.update {
             it.copy(
                 incomingCall = IncomingCallPreview(
                     callerName = callerName,
                     phoneNumber = phoneNumber,
-                    callReason = if (isCarrierCall) {
-                        "Live carrier call • Answer with 360° stream"
-                    } else {
-                        "Incoming call • Answer with live 360° camera stream"
-                    },
-                    isCarrierCall = isCarrierCall,
+                    callReason = "Incoming call • Answer with live 360° camera stream",
                 ),
-            )
-        }
-    }
-
-    fun handleIncomingCarrierCall(
-        callerName: String,
-        phoneNumber: String,
-        autoAnswer: Boolean,
-    ) {
-        previewIncomingCall(
-            callerName = callerName.ifBlank { phoneNumber.ifBlank { "Carrier Caller" } },
-            phoneNumber = phoneNumber,
-            isCarrierCall = true,
-        )
-        if (autoAnswer) {
-            answerIncomingCallWith360()
-        }
-    }
-
-    fun setCarrierInterceptEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            preferences.setCarrierInterceptEnabled(enabled)
-            showToast(
-                if (enabled) "Native carrier call intercept enabled"
-                else "Native carrier call intercept paused",
             )
         }
     }
