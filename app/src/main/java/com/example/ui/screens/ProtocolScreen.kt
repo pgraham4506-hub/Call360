@@ -22,6 +22,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Key
@@ -31,6 +34,7 @@ import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SyncAlt
 import androidx.compose.material.icons.filled.Web
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +65,12 @@ import com.example.ui.theme.VerifiedEmerald
 @Composable
 fun ProtocolScreen(
     settings: StudioSettings,
+    accountDisplayName: String?,
+    accountEmail: String?,
+    isCloudSyncing: Boolean,
+    cloudStatusText: String,
+    onBackupNow: () -> Unit,
+    onSignOut: () -> Unit,
     onUpdateStreamPreset: (resolution: String, fps: Int, codec: String, tiling: Boolean, fallback: Boolean) -> Unit,
     onRotateE2eeKey: () -> Unit,
 ) {
@@ -129,6 +139,77 @@ fun ProtocolScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+        }
+
+        // Account & Cloud Backup Card
+        item {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(1.dp, VerifiedEmerald.copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.CloudDone,
+                            contentDescription = null,
+                            tint = VerifiedEmerald,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("Account & Cloud Backup", style = MaterialTheme.typography.titleSmall, color = VerifiedEmerald)
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = accountDisplayName?.takeIf { it.isNotBlank() } ?: "Google Account",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        if (!accountEmail.isNullOrBlank()) {
+                            Text(
+                                text = accountEmail,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Text(
+                            text = cloudStatusText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Button(
+                            onClick = onBackupNow,
+                            enabled = !isCloudSyncing,
+                            modifier = Modifier.weight(1f).testTag("backup_now_button"),
+                        ) {
+                            if (isCloudSyncing) {
+                                CircularProgressIndicator(
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            } else {
+                                Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(16.dp))
+                            }
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (isCloudSyncing) "Backing up..." else "Back Up Now")
+                        }
+                        OutlinedButton(
+                            onClick = onSignOut,
+                            modifier = Modifier.testTag("sign_out_button"),
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Sign Out")
+                        }
+                    }
+                }
             }
         }
 

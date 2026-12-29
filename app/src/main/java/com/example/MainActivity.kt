@@ -54,6 +54,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.key
+import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.CallsScreen
 import com.example.ui.screens.CamerasScreen
 import com.example.ui.screens.LiveStudioScreen
@@ -99,6 +101,33 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun SphereCastRoot(viewModel: SphereCastViewModel) {
+    val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
+    val user = currentUser
+    if (user == null) {
+        AuthScreen(
+            authManager = viewModel.authManager,
+            onSignedIn = { /* AuthStateListener updates currentUser automatically */ },
+        )
+        return
+    }
+
+    key(user.uid) {
+        AuthenticatedStudioContent(
+            viewModel = viewModel,
+            accountDisplayName = user.displayName,
+            accountEmail = user.email,
+        )
+    }
+}
+
+@Composable
+private fun AuthenticatedStudioContent(
+    viewModel: SphereCastViewModel,
+    accountDisplayName: String?,
+    accountEmail: String?,
+) {
+    val isCloudSyncing by viewModel.isCloudSyncing.collectAsStateWithLifecycle()
+    val cloudStatusText by viewModel.cloudStatusText.collectAsStateWithLifecycle()
     val liveState by viewModel.liveState.collectAsStateWithLifecycle()
     val cameras by viewModel.cameras.collectAsStateWithLifecycle()
     val stickers by viewModel.stickers.collectAsStateWithLifecycle()
@@ -286,6 +315,12 @@ private fun SphereCastRoot(viewModel: SphereCastViewModel) {
 
                             StudioDestination.PROTOCOL -> ProtocolScreen(
                                 settings = settings,
+                                accountDisplayName = accountDisplayName,
+                                accountEmail = accountEmail,
+                                isCloudSyncing = isCloudSyncing,
+                                cloudStatusText = cloudStatusText,
+                                onBackupNow = viewModel::backupNowToCloud,
+                                onSignOut = viewModel::signOut,
                                 onUpdateStreamPreset = viewModel::updateStreamPreset,
                                 onRotateE2eeKey = viewModel::rotateE2eeKey,
                             )

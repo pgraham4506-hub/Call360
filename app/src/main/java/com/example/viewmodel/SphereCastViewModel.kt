@@ -24,6 +24,7 @@ import com.example.network.RelayConnectionState
 import com.example.network.RelayIncomingEvent
 import com.example.network.WebViewerSnapshot
 import com.example.security.CryptoSelfTestResult
+import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -104,8 +105,19 @@ class SphereCastViewModel(private val container: AppContainer) : ViewModel() {
     private val cryptoEngine = container.cryptoEngine
     private val mp4Recorder = container.mp4Recorder
     private val relayClient = container.relayClient
+    val authManager = container.authManager
+    private val cloudSync = container.cloudSyncRepository
     private val appContext = container.application
     val lanDiscovery = container.lanDiscovery
+
+    val currentUser: StateFlow<FirebaseUser?> = authManager.authStateFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, authManager.currentUser)
+
+    private val _isCloudSyncing = MutableStateFlow(false)
+    val isCloudSyncing: StateFlow<Boolean> = _isCloudSyncing.asStateFlow()
+
+    private val _cloudStatusText = MutableStateFlow("Cloud backup ready")
+    val cloudStatusText: StateFlow<String> = _cloudStatusText.asStateFlow()
 
     val cameras: StateFlow<List<CameraProfileEntity>> = repository.cameras
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -179,6 +191,20 @@ class SphereCastViewModel(private val container: AppContainer) : ViewModel() {
             preferences.ensureFingerprintInitialized()
             repository.seedDefaultsIfEmpty()
             refreshWifiStatus()
+        }
+        viewModelScope.launch {
+            currentUser.collect { user ->
+                if (user != null) {
+                    val res = cloudSync.ensureUserProfile(user.displayName, user.email, settings.value)
+                    _cloudStatusText.value = if (res.isSuccess) {
+                        "Synced to your Google account"
+                    } else {
+                        "Cloud sync unavailable (offline)"
+                    }
+                } else {
+                    _cloudStatusText.value = "Sign in to enable cloud backup"
+                }
+            }
         }
         viewModelScope.launch {
             webServer.isRunning.collect { running ->
@@ -449,16 +475,23 @@ class SphereCastViewModel(private val container: AppContainer) : ViewModel() {
             )
             val id = repository.saveCamera(entity)
             showToast("Saved ${entity.name}")
+            if (currentUser.value != null) {
+                launch { cloudSync.upsertCamera(entity.copy(id = id)) }
+            }
             connectCamera(entity.copy(id = id))
         }
     }
 
     fun deleteCamera(id: Long) {
         viewModelScope.launch {
+            val target = cameras.value.find { it.id == id }
             if (_liveState.value.connectedCamera?.id == id) {
                 disconnectCamera()
             }
             repository.deleteCamera(id)
+            if (target != null && currentUser.value != null) {
+                launch { cloudSync.deleteCamera(target) }
+            }
             showToast("Camera profile removed")
         }
     }
@@ -508,18 +541,20 @@ class SphereCastViewModel(private val container: AppContainer) : ViewModel() {
         val incoming = _liveState.value.incomingCall ?: return
         _liveState.update { it.copy(incomingCall = null, toastMessage = "Call declined • logged for callback") }
         viewModelScope.launch {
-            repository.logCallRecord(
-                CallRecordEntity(
-                    contactName = incoming.callerName,
-                    phoneNumber = incoming.phoneNumber,
-                    callType = "MISSED",
-                    durationSec = 0,
-                    cameraLabel = activeCameraLabel(),
-                    resolutionLabel = activePresetLabel(),
-                    isEncrypted = true,
-                    note = "Declined incoming 360° invite",
-                ),
+            val rec = CallRecordEntity(
+                contactName = incoming.callerName,
+                phoneNumber = incoming.phoneNumber,
+                callType = "MISSED",
+                durationSec = 0,
+                cameraLabel = activeCameraLabel(),
+                resolutionLabel = activePresetLabel(),
+                isEncrypted = true,
+                note = "Declined incoming 360° invite",
             )
+            repository.logCallRecord(rec)
+            if (currentUser.value != null) {
+                launch { cloudSync.upsertCallRecord(rec) }
+            }
         }
     }
 
@@ -565,18 +600,20 @@ class SphereCastViewModel(private val container: AppContainer) : ViewModel() {
         }
 
         viewModelScope.launch {
-            repository.logCallRecord(
-                CallRecordEntity(
-                    contactName = peer,
-                    phoneNumber = state.participants.firstOrNull { !it.isHost }?.handle.orEmpty(),
-                    callType = "OUTGOING_360",
-                    durationSec = elapsed.coerceAtLeast(1),
-                    cameraLabel = activeCameraLabel(),
-                    resolutionLabel = activePresetLabel(),
-                    isEncrypted = true,
-                    note = "Encrypted 360° session (Epoch #${cryptoEngine.epoch})",
-                ),
+            val rec = CallRecordEntity(
+                contactName = peer,
+                phoneNumber = state.participants.firstOrNull { !it.isHost }?.handle.orEmpty(),
+                callType = "OUTGOING_360",
+                durationSec = elapsed.coerceAtLeast(1),
+                cameraLabel = activeCameraLabel(),
+                resolutionLabel = activePresetLabel(),
+                isEncrypted = true,
+                note = "Encrypted 360° session (Epoch #${cryptoEngine.epoch})",
             )
+            repository.logCallRecord(rec)
+            if (currentUser.value != null) {
+                launch { cloudSync.upsertCallRecord(rec) }
+            }
         }
     }
 
@@ -777,7 +814,13 @@ class SphereCastViewModel(private val container: AppContainer) : ViewModel() {
 
     // --- Call History ---
     fun deleteCallRecord(id: Long) {
-        viewModelScope.launch { repository.deleteCallRecord(id) }
+        viewModelScope.launch {
+            val target = callRecords.value.find { it.id == id }
+            repository.deleteCallRecord(id)
+            if (target != null && currentUser.value != null) {
+                launch { cloudSync.deleteCallRecord(target) }
+            }
+        }
     }
 
     // --- Real SFrame AES-128-GCM E2EE Controls ---
@@ -817,6 +860,19 @@ class SphereCastViewModel(private val container: AppContainer) : ViewModel() {
     ) {
         viewModelScope.launch {
             preferences.updateStreamPreset(resolution, fps, codec, tilingEnabled, fallbackEnabled)
+            if (currentUser.value != null) {
+                launch {
+                    cloudSync.updateSettings(
+                        mapOf(
+                            "preferredResolution" to resolution,
+                            "preferredFps" to fps,
+                            "preferredCodec" to codec,
+                            "viewportTilingEnabled" to tilingEnabled,
+                            "fallbackCodecEnabled" to fallbackEnabled,
+                        ),
+                    )
+                }
+            }
         }
     }
 
@@ -824,6 +880,17 @@ class SphereCastViewModel(private val container: AppContainer) : ViewModel() {
     fun updateCreatorProfile(name: String, bio: String, showSplash: Boolean) {
         viewModelScope.launch {
             preferences.updateCreatorProfile(name, bio, showSplash)
+            if (currentUser.value != null) {
+                launch {
+                    cloudSync.updateSettings(
+                        mapOf(
+                            "creatorName" to name.trim().ifBlank { "Call 360 Creator" }.take(100),
+                            "creatorBio" to bio.trim().take(500),
+                            "showSplashOnLaunch" to showSplash,
+                        ),
+                    )
+                }
+            }
             showToast("Creator splash updated")
         }
     }
@@ -831,14 +898,52 @@ class SphereCastViewModel(private val container: AppContainer) : ViewModel() {
     fun saveSupportLink(link: SupportLinkEntity) {
         viewModelScope.launch {
             if (link.id == 0L) repository.saveSupportLink(link) else repository.updateSupportLink(link)
+            if (currentUser.value != null) {
+                launch { cloudSync.upsertSupportLink(link) }
+            }
             showToast("Support link saved")
         }
     }
 
     fun deleteSupportLink(id: Long) {
         viewModelScope.launch {
+            val target = supportLinks.value.find { it.id == id }
             repository.deleteSupportLink(id)
+            if (target != null && currentUser.value != null) {
+                launch { cloudSync.deleteSupportLink(target) }
+            }
             showToast("Support link removed")
+        }
+    }
+
+    // --- Cloud Backup & Sign Out ---
+    fun backupNowToCloud() {
+        if (currentUser.value == null || _isCloudSyncing.value) return
+        viewModelScope.launch {
+            _isCloudSyncing.value = true
+            _cloudStatusText.value = "Backing up your data..."
+            val result = cloudSync.backupAllLocalData(
+                settings = settings.value,
+                cameras = cameras.value,
+                callRecords = callRecords.value,
+                supportLinks = supportLinks.value,
+            )
+            _isCloudSyncing.value = false
+            result.onSuccess { count ->
+                _cloudStatusText.value = "Backed up $count items to cloud"
+                showToast("Backed up $count items safely to your account")
+            }.onFailure {
+                _cloudStatusText.value = "Backup failed — check connection"
+                showToast("Cloud backup couldn't finish. Please try again.")
+            }
+        }
+    }
+
+    fun signOut() {
+        viewModelScope.launch {
+            relayClient.disconnect()
+            webServer.stop()
+            authManager.signOut()
         }
     }
 

@@ -4,6 +4,8 @@ import android.app.Application
 import com.example.data.SphereCastDatabase
 import com.example.data.SphereCastPreferences
 import com.example.data.SphereCastRepository
+import com.example.firebase.CloudSyncRepository
+import com.example.firebase.GoogleAuthManager
 import com.example.media.SphereMp4Recorder
 import com.example.network.LanCameraDiscovery
 import com.example.network.OmniFlowRelayClient
@@ -29,4 +31,6 @@ class AppContainer(val application: Application) {
     val cryptoEngine = SFrameCryptoEngine()
     val mp4Recorder = SphereMp4Recorder(application)
     val relayClient = OmniFlowRelayClient(cryptoEngine)
+    val authManager = GoogleAuthManager(application)
+    val cloudSyncRepository = CloudSyncRepository(application)
 }

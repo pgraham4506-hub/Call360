@@ -1,0 +1,195 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidOptionalIntRange(data, key, minVal, maxVal) {
+      return !(key in data) || (data[key] is int && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasOnly([
+          'userId', 'displayName', 'email', 'creatorName', 'creatorBio',
+          'showSplashOnLaunch', 'preferredResolution', 'preferredFps',
+          'preferredCodec', 'viewportTilingEnabled', 'fallbackCodecEnabled',
+          'relayServerUrl', 'relayRoomCode', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'userId', 'displayName', 'creatorName', 'creatorBio',
+          'showSplashOnLaunch', 'preferredResolution', 'preferredFps',
+          'preferredCodec', 'viewportTilingEnabled', 'fallbackCodecEnabled',
+          'relayServerUrl', 'relayRoomCode', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == userId
+        && isValidString(data.displayName, 1, 100)
+        && isValidOptionalString(data, 'email', 200)
+        && isValidString(data.creatorName, 1, 100)
+        && isValidString(data.creatorBio, 0, 500)
+        && data.showSplashOnLaunch is bool
+        && data.preferredResolution in ['4K', '5.7K', '8K']
+        && data.preferredFps is int && data.preferredFps in [30, 60]
+        && data.preferredCodec in ['AV1', 'HEVC', 'H.264']
+        && data.viewportTilingEnabled is bool
+        && data.fallbackCodecEnabled is bool
+        && isValidString(data.relayServerUrl, 0, 300)
+        && isValidString(data.relayRoomCode, 0, 32)
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCameraProfile(data, userId) {
+      return data.keys().hasOnly([
+          'userId', 'name', 'brand', 'host', 'port', 'streamPath',
+          'connectionMode', 'defaultCamera', 'lastFirmware',
+          'batteryPercent', 'lastConnectedMs', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'userId', 'name', 'brand', 'host', 'port', 'streamPath',
+          'connectionMode', 'defaultCamera', 'lastFirmware',
+          'lastConnectedMs', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == userId
+        && isValidString(data.name, 1, 100)
+        && data.brand in ['RICOH_THETA', 'INSTA360', 'GOPRO_MAX', 'KANDAO', 'GENERIC_OSC', 'RTSP_ONVIF']
+        && isValidString(data.host, 1, 255)
+        && data.port is int && data.port >= 1 && data.port <= 65535
+        && isValidString(data.streamPath, 1, 300)
+        && data.connectionMode in ['WLAN_CLIENT', 'DIRECT_AP', 'REMOTE_VPN', 'REMOTE_HTTPS']
+        && data.defaultCamera is bool
+        && isValidString(data.lastFirmware, 0, 100)
+        && isValidOptionalIntRange(data, 'batteryPercent', 0, 100)
+        && data.lastConnectedMs is int && data.lastConnectedMs >= 0
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCallRecord(data, userId) {
+      return data.keys().hasOnly([
+          'userId', 'contactName', 'phoneNumber', 'callType', 'durationSec',
+          'timestampMs', 'cameraLabel', 'resolutionLabel', 'encrypted',
+          'note', 'fileSizeBytes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'userId', 'contactName', 'phoneNumber', 'callType', 'durationSec',
+          'timestampMs', 'cameraLabel', 'resolutionLabel', 'encrypted',
+          'note', 'fileSizeBytes', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == userId
+        && isValidString(data.contactName, 1, 100)
+        && isValidString(data.phoneNumber, 0, 50)
+        && data.callType in ['INCOMING_360', 'OUTGOING_360', 'RECORDED', 'MISSED']
+        && data.durationSec is int && data.durationSec >= 0 && data.durationSec <= 86400
+        && data.timestampMs is int && data.timestampMs >= 0
+        && isValidString(data.cameraLabel, 0, 100)
+        && isValidString(data.resolutionLabel, 0, 100)
+        && data.encrypted is bool
+        && isValidString(data.note, 0, 500)
+        && data.fileSizeBytes is int && data.fileSizeBytes >= 0
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSupportLink(data, userId) {
+      return data.keys().hasOnly([
+          'userId', 'label', 'handle', 'url', 'platform',
+          'enabled', 'sortOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'userId', 'label', 'handle', 'url', 'platform',
+          'enabled', 'sortOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == userId
+        && isValidString(data.label, 1, 80)
+        && isValidString(data.handle, 0, 100)
+        && isValidString(data.url, 1, 500)
+        && data.platform in ['BUY_ME_A_COFFEE', 'KOFI', 'PAYPAL', 'CUSTOM']
+        && data.enabled is bool
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    // User profile & studio settings
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(request.resource.data, userId);
+      allow update: if isOwner(userId)
+        && isValidUserProfile(request.resource.data, userId)
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isOwner(userId);
+
+      // Saved 360 cameras
+      match /cameras/{cameraId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidId(cameraId)
+          && isValidCameraProfile(request.resource.data, userId);
+        allow update: if isOwner(userId)
+          && isValidCameraProfile(request.resource.data, userId)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if isOwner(userId);
+      }
+
+      // Synced 360 call & recording history
+      match /callRecords/{recordId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidId(recordId)
+          && isValidCallRecord(request.resource.data, userId);
+        allow update: if isOwner(userId)
+          && isValidCallRecord(request.resource.data, userId)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if isOwner(userId);
+      }
+
+      // Creator support links
+      match /supportLinks/{linkId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidId(linkId)
+          && isValidSupportLink(request.resource.data, userId);
+        allow update: if isOwner(userId)
+          && isValidSupportLink(request.resource.data, userId)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

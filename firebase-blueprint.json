@@ -1,0 +1,295 @@
+{
+  "entities": {
+    "userProfile": {
+      "title": "User Profile & Studio Settings",
+      "description": "Authenticated user's profile and synced Call 360 studio preferences.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Google account display name."
+        },
+        "email": {
+          "type": "string",
+          "description": "Optional Google account email."
+        },
+        "creatorName": {
+          "type": "string",
+          "description": "Creator name shown on splash screen."
+        },
+        "creatorBio": {
+          "type": "string",
+          "description": "Short creator bio shown on splash screen."
+        },
+        "showSplashOnLaunch": {
+          "type": "boolean",
+          "description": "Whether the creator support splash shows on launch."
+        },
+        "preferredResolution": {
+          "type": "string",
+          "enum": ["4K", "5.7K", "8K"],
+          "description": "Preferred 360 stream resolution."
+        },
+        "preferredFps": {
+          "type": "integer",
+          "enum": [30, 60],
+          "description": "Preferred stream frame rate."
+        },
+        "preferredCodec": {
+          "type": "string",
+          "enum": ["AV1", "HEVC", "H.264"],
+          "description": "Preferred video codec."
+        },
+        "viewportTilingEnabled": {
+          "type": "boolean",
+          "description": "Whether viewport-adaptive 4x6 tiling is enabled."
+        },
+        "fallbackCodecEnabled": {
+          "type": "boolean",
+          "description": "Whether automatic codec failover is enabled."
+        },
+        "relayServerUrl": {
+          "type": "string",
+          "description": "Saved cross-internet relay WebSocket URL."
+        },
+        "relayRoomCode": {
+          "type": "string",
+          "description": "Saved cross-internet relay room code."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "creatorName",
+        "creatorBio",
+        "showSplashOnLaunch",
+        "preferredResolution",
+        "preferredFps",
+        "preferredCodec",
+        "viewportTilingEnabled",
+        "fallbackCodecEnabled",
+        "relayServerUrl",
+        "relayRoomCode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "cameraProfile": {
+      "title": "Camera Profile",
+      "description": "Saved 360 camera LAN or remote connection profile.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Friendly camera label."
+        },
+        "brand": {
+          "type": "string",
+          "enum": ["RICOH_THETA", "INSTA360", "GOPRO_MAX", "KANDAO", "GENERIC_OSC", "RTSP_ONVIF"]
+        },
+        "host": {
+          "type": "string",
+          "description": "Camera IP address or remote hostname."
+        },
+        "port": {
+          "type": "integer",
+          "description": "Network port (1..65535)."
+        },
+        "streamPath": {
+          "type": "string",
+          "description": "HTTP or RTSP endpoint path."
+        },
+        "connectionMode": {
+          "type": "string",
+          "enum": ["WLAN_CLIENT", "DIRECT_AP", "REMOTE_VPN", "REMOTE_HTTPS"]
+        },
+        "defaultCamera": {
+          "type": "boolean",
+          "description": "Whether this camera is the default active profile."
+        },
+        "lastFirmware": {
+          "type": "string",
+          "description": "Last detected firmware string."
+        },
+        "batteryPercent": {
+          "type": "integer",
+          "description": "Optional last battery percentage (0..100)."
+        },
+        "lastConnectedMs": {
+          "type": "integer",
+          "description": "Last successful connection epoch milliseconds."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "brand",
+        "host",
+        "port",
+        "streamPath",
+        "connectionMode",
+        "defaultCamera",
+        "lastFirmware",
+        "lastConnectedMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "callRecord": {
+      "title": "Call Record",
+      "description": "Synced 360 call or recording history entry.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string"
+        },
+        "contactName": {
+          "type": "string"
+        },
+        "phoneNumber": {
+          "type": "string"
+        },
+        "callType": {
+          "type": "string",
+          "enum": ["INCOMING_360", "OUTGOING_360", "RECORDED", "MISSED"]
+        },
+        "durationSec": {
+          "type": "integer"
+        },
+        "timestampMs": {
+          "type": "integer"
+        },
+        "cameraLabel": {
+          "type": "string"
+        },
+        "resolutionLabel": {
+          "type": "string"
+        },
+        "encrypted": {
+          "type": "boolean"
+        },
+        "note": {
+          "type": "string"
+        },
+        "fileSizeBytes": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "contactName",
+        "phoneNumber",
+        "callType",
+        "durationSec",
+        "timestampMs",
+        "cameraLabel",
+        "resolutionLabel",
+        "encrypted",
+        "note",
+        "fileSizeBytes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "supportLink": {
+      "title": "Support Link",
+      "description": "Creator support or tip jar link synced across devices.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "handle": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["BUY_ME_A_COFFEE", "KOFI", "PAYPAL", "CUSTOM"]
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "sortOrder": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "label",
+        "handle",
+        "url",
+        "platform",
+        "enabled",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/userProfile" },
+      "description": "Private user profile and synced Call 360 studio settings."
+    },
+    "/users/{userId}/cameras/{cameraId}": {
+      "schema": { "$ref": "#/entities/cameraProfile" },
+      "description": "User's saved 360 camera LAN and remote connection profiles."
+    },
+    "/users/{userId}/callRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/callRecord" },
+      "description": "User's synced 360 call and recording history."
+    },
+    "/users/{userId}/supportLinks/{linkId}": {
+      "schema": { "$ref": "#/entities/supportLink" },
+      "description": "User's creator support links."
+    }
+  }
+}
