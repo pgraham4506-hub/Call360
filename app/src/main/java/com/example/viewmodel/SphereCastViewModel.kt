@@ -19,6 +19,9 @@ import com.example.data.SupportLinkEntity
 import com.example.network.CameraProbeResult
 import com.example.network.DiscoveredCamera
 import com.example.network.LanWebViewerServer
+import com.example.network.OmniFlowRelayClient
+import com.example.network.RelayConnectionState
+import com.example.network.RelayIncomingEvent
 import com.example.network.WebViewerSnapshot
 import com.example.security.CryptoSelfTestResult
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +54,7 @@ data class IncomingCallPreview(
     val callerName: String,
     val phoneNumber: String,
     val callReason: String,
+    val isCarrierCall: Boolean = false,
 )
 
 data class LiveStreamUiState(
@@ -75,6 +79,7 @@ data class LiveStreamUiState(
     val isWebServerRunning: Boolean = false,
     val webViewerCount: Int = 0,
     val webViewerUrl: String = "",
+    val relayState: RelayConnectionState = RelayConnectionState.Disconnected,
     val lastCryptoTest: CryptoSelfTestResult? = null,
     val incomingCall: IncomingCallPreview? = null,
     val activeCallPeer: String = "",
@@ -99,6 +104,7 @@ class SphereCastViewModel(private val container: AppContainer) : ViewModel() {
     private val cameraClient = container.cameraClient
     private val cryptoEngine = container.cryptoEngine
     private val mp4Recorder = container.mp4Recorder
+    private val relayClient = container.relayClient
     private val appContext = container.application
     val lanDiscovery = container.lanDiscovery
 
@@ -196,6 +202,58 @@ class SphereCastViewModel(private val container: AppContainer) : ViewModel() {
                 if (!err.isNullOrBlank()) showToast("Web viewer: $err")
             }
         }
+        viewModelScope.launch {
+            relayClient.connectionState.collect { st ->
+                _liveState.update { it.copy(relayState = st) }
+            }
+        }
+        viewModelScope.launch {
+            relayClient.events.collect { event ->
+                when (event) {
+                    is RelayIncomingEvent.PeerJoined -> {
+                        _liveState.update { state ->
+                            if (state.participants.any { it.id == event.peerId }) state
+                            else state.copy(
+                                participants = state.participants + CallParticipant(
+                                    id = event.peerId,
+                                    name = event.name,
+                                    handle = event.handle,
+                                    viewingAngleLabel = "Remote • OFQ",
+                                ),
+                                toastMessage = "${event.name} joined across the internet",
+                            )
+                        }
+                    }
+                    is RelayIncomingEvent.PeerLeft -> {
+                        _liveState.update { state ->
+                            state.copy(participants = state.participants.filterNot { it.id == event.peerId })
+                        }
+                    }
+                    is RelayIncomingEvent.RemoteControl -> {
+                        if (event.action == "mute") toggleParticipantMute(event.targetPeerId)
+                        if (event.action == "remove") removeParticipant(event.targetPeerId)
+                    }
+                    is RelayIncomingEvent.StickerPinned -> {
+                        val temp = StickerEntity(
+                            id = 0,
+                            name = event.label,
+                            emoji = event.emoji,
+                            shape = "CIRCLE",
+                            accentHex = "#22D3EE",
+                            isBuiltIn = false,
+                        )
+                        repository.pinSticker(temp, event.yaw, event.pitch, pinnedBy = event.sender)
+                    }
+                    is RelayIncomingEvent.StickerReaction -> {
+                        repository.reactToPinnedSticker(event.stickerId)
+                    }
+                    is RelayIncomingEvent.VideoFrameReceived -> {
+                        webServer.updateFrame(event.bitmap)
+                        _liveState.update { it.copy(liveCameraFrame = event.bitmap) }
+                    }
+                }
+            }
+        }
     }
 
     fun refreshWifiStatus() {
@@ -272,6 +330,20 @@ class SphereCastViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    fun connectRelay(url: String, roomCode: String) {
+        val cleanRoom = roomCode.trim().uppercase().ifBlank { OmniFlowRelayClient.generateRoomCode() }
+        viewModelScope.launch {
+            preferences.saveRelayConfig(url, cleanRoom)
+        }
+        relayClient.connect(url, cleanRoom, settings.value.creatorName)
+        showToast("Connecting to relay room $cleanRoom...")
+    }
+
+    fun disconnectRelay() {
+        relayClient.disconnect()
+        showToast("Disconnected from internet relay")
+    }
+
     // --- Camera WLAN Client Mode ---
     fun startLanScan() {
         refreshWifiStatus()
@@ -341,6 +413,7 @@ class SphereCastViewModel(private val container: AppContainer) : ViewModel() {
                 }
                 .collect { frame ->
                     webServer.updateFrame(frame.bitmap)
+                    relayClient.sendEncryptedFrame(frame.bitmap)
                     _liveState.update {
                         it.copy(
                             liveCameraFrame = frame.bitmap,
@@ -395,14 +468,45 @@ class SphereCastViewModel(private val container: AppContainer) : ViewModel() {
     fun previewIncomingCall(
         callerName: String = "Alex Rivera",
         phoneNumber: String = "+1 (415) 555-0194",
+        isCarrierCall: Boolean = false,
     ) {
         _liveState.update {
             it.copy(
                 incomingCall = IncomingCallPreview(
                     callerName = callerName,
                     phoneNumber = phoneNumber,
-                    callReason = "Incoming call • Answer with live 360° camera stream",
+                    callReason = if (isCarrierCall) {
+                        "Live carrier call • Answer with 360° stream"
+                    } else {
+                        "Incoming call • Answer with live 360° camera stream"
+                    },
+                    isCarrierCall = isCarrierCall,
                 ),
+            )
+        }
+    }
+
+    fun handleIncomingCarrierCall(
+        callerName: String,
+        phoneNumber: String,
+        autoAnswer: Boolean,
+    ) {
+        previewIncomingCall(
+            callerName = callerName.ifBlank { phoneNumber.ifBlank { "Carrier Caller" } },
+            phoneNumber = phoneNumber,
+            isCarrierCall = true,
+        )
+        if (autoAnswer) {
+            answerIncomingCallWith360()
+        }
+    }
+
+    fun setCarrierInterceptEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferences.setCarrierInterceptEnabled(enabled)
+            showToast(
+                if (enabled) "Native carrier call intercept enabled"
+                else "Native carrier call intercept paused",
             )
         }
     }
@@ -608,6 +712,7 @@ class SphereCastViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun toggleParticipantMute(id: String) {
+        relayClient.sendParticipantControl("mute", id, true)
         _liveState.update { state ->
             state.copy(
                 participants = state.participants.map { p ->
@@ -638,6 +743,7 @@ class SphereCastViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun removeParticipant(id: String) {
+        relayClient.sendParticipantControl("remove", id, true)
         _liveState.update { state ->
             val removed = state.participants.find { it.id == id }
             state.copy(
@@ -652,6 +758,7 @@ class SphereCastViewModel(private val container: AppContainer) : ViewModel() {
     // --- Custom Photo Emoji Stickers ---
     fun pinStickerAtCurrentView(sticker: StickerEntity) {
         val state = _liveState.value
+        relayClient.sendStickerPin(sticker.name, sticker.emoji, state.yawDeg, state.pitchDeg, "Host")
         viewModelScope.launch {
             repository.pinSticker(
                 sticker = sticker,
@@ -664,6 +771,7 @@ class SphereCastViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun reactToPinnedSticker(sticker: PinnedStickerEntity) {
+        relayClient.sendStickerReaction(sticker.id)
         viewModelScope.launch { repository.reactToPinnedSticker(sticker.id) }
     }
 
@@ -776,6 +884,7 @@ class SphereCastViewModel(private val container: AppContainer) : ViewModel() {
 
     override fun onCleared() {
         super.onCleared()
+        relayClient.disconnect()
         webServer.stop()
         stopOscPreviewPolling()
         lanDiscovery.stopScan()

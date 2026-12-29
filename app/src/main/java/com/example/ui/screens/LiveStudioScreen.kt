@@ -83,6 +83,9 @@ import coil.compose.AsyncImage
 import com.example.data.PinnedStickerEntity
 import com.example.data.StickerEntity
 import com.example.data.StudioSettings
+import com.example.network.RelayConnectionState
+import com.example.telecom.CarrierCallHelper
+import com.example.telecom.CarrierCallNotifier
 import com.example.ui.components.SphereViewport
 import com.example.ui.theme.CoffeeAmber
 import com.example.ui.theme.SignalCoral
@@ -141,14 +144,14 @@ fun LiveStudioScreen(
 
     val shareInvite: () -> Unit = {
         val shareText = buildString {
-            appendLine("Join my live 360° SphereCast video stream!")
+            appendLine("Join my live 360° Call 360 video stream!")
             appendLine("Mode: ${settings.preferredResolution} • ${settings.preferredFps}fps • OFQ/1.0")
             appendLine("E2EE Fingerprint: ${settings.e2eeFingerprint}")
             appendLine("Look around freely in web or mobile view.")
         }
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "SphereCast 360° Live Stream Invite")
+            putExtra(Intent.EXTRA_SUBJECT, "Call 360 360° Live Stream Invite")
             putExtra(Intent.EXTRA_TEXT, shareText)
         }
         runCatching {
@@ -335,6 +338,10 @@ fun LiveStudioScreen(
                         .testTag("web_viewer_pill"),
                 ) {
                     val badgeText = when {
+                        liveState.relayState is RelayConnectionState.Connected -> {
+                            val r = liveState.relayState
+                            "WSS ${r.roomCode} • ${r.rttMs}ms"
+                        }
                         liveState.measuredFps > 0.1f -> "${"%.1f".format(liveState.measuredFps)}fps • ${"%.1f".format(liveState.measuredMbps)}Mbps"
                         liveState.isWebServerRunning -> "WEB LIVE • ${liveState.webViewerCount}"
                         else -> "${settings.preferredResolution}•${settings.preferredFps}  ${settings.preferredCodec}"
@@ -342,7 +349,7 @@ fun LiveStudioScreen(
                     Text(
                         text = badgeText,
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (liveState.isWebServerRunning) VerifiedEmerald else MaterialTheme.colorScheme.primary,
+                        color = if (liveState.isWebServerRunning || liveState.relayState is RelayConnectionState.Connected) VerifiedEmerald else MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                     )
                 }
@@ -598,8 +605,20 @@ fun LiveStudioScreen(
         IncomingCallSheet(
             incoming = incoming,
             cameraLabel = liveState.connectedCamera?.name ?: "360° Preview Sphere",
-            onAnswer360 = onAnswerIncomingCall,
-            onDecline = onDeclineIncomingCall,
+            onAnswer360 = {
+                if (incoming.isCarrierCall) {
+                    val accepted = CarrierCallHelper.tryAcceptCarrierCall(context)
+                    CarrierCallNotifier.dismiss(context)
+                    if (!accepted) {
+                        onNotify("360° stream launched — grant Answer Phone Calls to auto-accept carrier audio")
+                    }
+                }
+                onAnswerIncomingCall()
+            },
+            onDecline = {
+                if (incoming.isCarrierCall) CarrierCallNotifier.dismiss(context)
+                onDeclineIncomingCall()
+            },
             onOpenSystemDialer = {
                 runCatching {
                     context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${incoming.phoneNumber}")))
@@ -628,7 +647,7 @@ fun LiveStudioScreen(
                     Text("End-to-End Encryption Active", style = MaterialTheme.typography.headlineSmall)
                 }
                 Text(
-                    "SphereCast applies SFrame per-tile AES-128-GCM encryption with X25519 key agreement so relay servers never decrypt your 360° video.",
+                    "Call 360 applies SFrame per-tile AES-128-GCM encryption with X25519 key agreement so relay servers never decrypt your 360° video.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -738,7 +757,7 @@ fun LiveStudioScreen(
                                         Intent.createChooser(
                                             Intent(Intent.ACTION_SEND).apply {
                                                 type = "text/plain"
-                                                putExtra(Intent.EXTRA_TEXT, "Watch my live 360° SphereCast stream in your browser: $url")
+                                                putExtra(Intent.EXTRA_TEXT, "Watch my live 360° Call 360 stream in your browser: $url")
                                             },
                                             "Share Web Viewer Link",
                                         ),
@@ -877,7 +896,11 @@ private fun IncomingCallSheet(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
-                    text = "Source: $cameraLabel • Self-managed in-app 360° call flow (Google Play Creator Program compliant — no call-log permissions).",
+                    text = if (incoming.isCarrierCall) {
+                        "Source: $cameraLabel • Native carrier call detected via Telecom CallScreeningService."
+                    } else {
+                        "Source: $cameraLabel • Preview incoming call sheet (enable Native Carrier Intercept in Calls tab for real phone calls)."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(12.dp),

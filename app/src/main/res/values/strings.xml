@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">SphereCast</string>
+    <string name="app_name">Call 360</string>
     <string name="tagline">360° Live Camera Calls</string>
     <string name="nav_live">Live</string>
     <string name="nav_cameras">Cameras</string>
@@ -9,7 +9,7 @@
     <string name="splash_enter_studio">Enter Live Studio</string>
     <string name="splash_support_title">Shout Me a Coffee</string>
     <string name="splash_support_subtitle">Keep low-latency 360° streaming independent &amp; ad-free</string>
-    <string name="cd_app_logo">SphereCast 360 logo</string>
+    <string name="cd_app_logo">Call 360 logo</string>
     <string name="cd_coffee_support">Open creator coffee support page</string>
     <string name="cd_e2ee_shield">End-to-end encryption details</string>
     <string name="cd_gyro_toggle">Toggle gyroscope head tracking</string>

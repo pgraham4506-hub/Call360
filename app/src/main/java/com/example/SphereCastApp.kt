@@ -6,6 +6,7 @@ import com.example.data.SphereCastPreferences
 import com.example.data.SphereCastRepository
 import com.example.media.SphereMp4Recorder
 import com.example.network.LanCameraDiscovery
+import com.example.network.OmniFlowRelayClient
 import com.example.network.OscCameraClient
 import com.example.security.SFrameCryptoEngine
 
@@ -27,4 +28,5 @@ class AppContainer(val application: Application) {
     val lanDiscovery = LanCameraDiscovery(application)
     val cryptoEngine = SFrameCryptoEngine()
     val mp4Recorder = SphereMp4Recorder(application)
+    val relayClient = OmniFlowRelayClient(cryptoEngine)
 }

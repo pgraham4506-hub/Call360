@@ -2,6 +2,9 @@ package com.example.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
 import java.io.File
 import androidx.compose.foundation.BorderStroke
@@ -69,6 +72,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.CallRecordEntity
 import com.example.data.StudioSettings
+import com.example.network.OmniFlowRelayClient
+import com.example.network.RelayConnectionState
+import com.example.telecom.CarrierCallHelper
 import com.example.ui.theme.CoffeeAmber
 import com.example.ui.theme.SignalCoral
 import com.example.ui.theme.VerifiedEmerald
@@ -93,12 +99,41 @@ fun CallsScreen(
     onStart360Call: (name: String, phone: String) -> Unit,
     onPreviewIncomingCall: () -> Unit,
     onToggleWebServer: () -> Unit,
+    onConnectRelay: (url: String, roomCode: String) -> Unit,
+    onDisconnectRelay: () -> Unit,
+    onToggleCarrierIntercept: (Boolean) -> Unit,
     onDeleteRecord: (Long) -> Unit,
     onGoLive: () -> Unit,
+    onNotify: (String) -> Unit,
 ) {
     val context = LocalContext.current
     var showAddSheet by remember { mutableStateOf(false) }
     var selectedFilter by remember { mutableStateOf("ALL") }
+    var relayUrl by remember(settings.relayServerUrl) { mutableStateOf(settings.relayServerUrl) }
+    var roomCode by remember(settings.relayRoomCode) {
+        mutableStateOf(settings.relayRoomCode.ifBlank { OmniFlowRelayClient.generateRoomCode() })
+    }
+    var interceptStatus by remember { mutableStateOf(CarrierCallHelper.inspectStatus(context)) }
+
+    val permissionsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) {
+        interceptStatus = CarrierCallHelper.inspectStatus(context)
+        if (interceptStatus.hasCallLog && interceptStatus.hasPhoneState) {
+            onNotify("Carrier call permissions granted")
+        } else {
+            onNotify("Grant Phone & Call Log permissions to read incoming caller numbers")
+        }
+    }
+
+    val roleLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) {
+        interceptStatus = CarrierCallHelper.inspectStatus(context)
+        if (interceptStatus.hasScreeningRole) {
+            onNotify("Call 360 Call Screening Role active")
+        }
+    }
 
     val filteredRecords = remember(callRecords, selectedFilter) {
         when (selectedFilter) {
@@ -111,7 +146,7 @@ fun CallsScreen(
 
     val shareInvite: () -> Unit = {
         val text = buildString {
-            appendLine("You're invited to watch my live 360° SphereCast video call!")
+            appendLine("You're invited to watch my live 360° Call 360 video call!")
             appendLine("Stream: ${settings.preferredResolution} • ${settings.preferredFps}fps • OFQ/1.0")
             appendLine("Encrypted (E2EE Fingerprint): ${settings.e2eeFingerprint}")
         }
@@ -142,7 +177,7 @@ fun CallsScreen(
             }
         } else {
             val text = buildString {
-                appendLine("SphereCast 360° Session Summary")
+                appendLine("Call 360 360° Session Summary")
                 appendLine("Title: ${record.contactName}")
                 appendLine("Duration: ${formatSeconds(record.durationSec)}")
                 appendLine("Camera: ${record.cameraLabel}")
@@ -204,6 +239,170 @@ fun CallsScreen(
             }
         }
 
+        // Cross-Internet Encrypted Relay (WebRTC/QUIC WSS Bridge) Card
+        item {
+            val relayConnected = liveState.relayState is RelayConnectionState.Connected
+            val relayConnecting = liveState.relayState is RelayConnectionState.Connecting
+            val relayError = (liveState.relayState as? RelayConnectionState.Error)?.message
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(
+                    1.dp,
+                    when {
+                        relayConnected -> VerifiedEmerald.copy(alpha = 0.7f)
+                        relayError != null -> SignalCoral.copy(alpha = 0.6f)
+                        else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                    },
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = when (val s = liveState.relayState) {
+                                    is RelayConnectionState.Connected -> "Internet Relay LIVE • ${s.roomCode} (${s.rttMs}ms)"
+                                    is RelayConnectionState.Connecting -> "Connecting to Relay..."
+                                    is RelayConnectionState.Error -> "Relay Error"
+                                    RelayConnectionState.Disconnected -> "Cross-Internet Calling (WSS/SFrame Relay)"
+                                },
+                                style = MaterialTheme.typography.titleSmall,
+                                color = when {
+                                    relayConnected -> VerifiedEmerald
+                                    relayError != null -> SignalCoral
+                                    else -> MaterialTheme.colorScheme.primary
+                                },
+                            )
+                            Text(
+                                text = relayError ?: "Connect to any wss:// relay server for E2EE calls & sticker sync over the internet.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = relayUrl,
+                        onValueChange = { relayUrl = it },
+                        label = { Text("Relay Server URL (wss://your-host)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("relay_url_input"),
+                    )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = roomCode,
+                            onValueChange = { roomCode = it.uppercase().take(8) },
+                            label = { Text("Room Code") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f).testTag("relay_room_input"),
+                        )
+                        Button(
+                            onClick = {
+                                if (relayConnected || relayConnecting) onDisconnectRelay()
+                                else onConnectRelay(relayUrl, roomCode)
+                            },
+                            modifier = Modifier.testTag("relay_connect_button"),
+                        ) {
+                            Text(if (relayConnected || relayConnecting) "Leave" else "Join")
+                        }
+                    }
+                }
+            }
+        }
+
+        // Native Carrier-Level Call Intercept Card
+        item {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(
+                    1.dp,
+                    if (interceptStatus.isReady) VerifiedEmerald.copy(alpha = 0.6f)
+                    else CoffeeAmber.copy(alpha = 0.55f),
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Native Carrier Call Intercept",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = if (interceptStatus.isReady) VerifiedEmerald else CoffeeAmber,
+                            )
+                            Text(
+                                text = if (interceptStatus.isReady) {
+                                    "Active • Incoming carrier calls trigger Answer-in-360° prompt"
+                                } else {
+                                    "Grant permissions & Call Screening Role to intercept carrier calls"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        androidx.compose.material3.Switch(
+                            checked = settings.carrierInterceptEnabled,
+                            onCheckedChange = onToggleCarrierIntercept,
+                            modifier = Modifier.testTag("carrier_intercept_toggle"),
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        InterceptStatusChip("Phone", interceptStatus.hasPhoneState)
+                        InterceptStatusChip("Call Log", interceptStatus.hasCallLog)
+                        InterceptStatusChip("Answer", interceptStatus.hasAnswerCalls)
+                        InterceptStatusChip("Alerts", interceptStatus.hasNotifications)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            InterceptStatusChip("Screening Role", interceptStatus.hasScreeningRole)
+                        }
+                    }
+
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { permissionsLauncher.launch(CarrierCallHelper.requiredPermissions()) },
+                            modifier = Modifier.weight(1f).testTag("grant_carrier_permissions_button"),
+                        ) {
+                            Text("Grant Permissions")
+                        }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            OutlinedButton(
+                                onClick = {
+                                    val intent = CarrierCallHelper.createCallScreeningRoleIntent(context)
+                                    if (intent != null) {
+                                        runCatching { roleLauncher.launch(intent) }
+                                    } else {
+                                        onNotify("Call Screening Role unavailable on this device")
+                                    }
+                                },
+                                modifier = Modifier.weight(1f).testTag("enable_screening_role_button"),
+                            ) {
+                                Text("Set Role")
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = "Note: Uses READ_CALL_LOG, READ_PHONE_STATE & ANSWER_PHONE_CALLS (ineligible for Google Play Creator Program).",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
         // Real Embedded LAN Web Viewer Server Card
         item {
             Surface(
@@ -251,7 +450,7 @@ fun CallsScreen(
                                         Intent.createChooser(
                                             Intent(Intent.ACTION_SEND).apply {
                                                 type = "text/plain"
-                                                putExtra(Intent.EXTRA_TEXT, "Join my live 360° SphereCast browser stream: ${liveState.webViewerUrl}")
+                                                putExtra(Intent.EXTRA_TEXT, "Join my live 360° Call 360 browser stream: ${liveState.webViewerUrl}")
                                             },
                                             "Share Web Viewer URL",
                                         ),
@@ -590,6 +789,23 @@ private fun CallHistoryCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun InterceptStatusChip(label: String, granted: Boolean) {
+    val accent = if (granted) VerifiedEmerald else MaterialTheme.colorScheme.onSurfaceVariant
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = if (granted) VerifiedEmerald.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(0.5.dp, accent.copy(alpha = 0.5f)),
+    ) {
+        Text(
+            text = "${if (granted) "✓" else "•"} $label",
+            style = MaterialTheme.typography.labelSmall,
+            color = accent,
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+        )
     }
 }
 

@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "SphereCast"
+rootProject.name = "Call 360"
 
 include(":app")

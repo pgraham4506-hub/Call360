@@ -275,7 +275,7 @@ class LanWebViewerServer(
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
-<title>SphereCast 360° Web Viewer</title>
+<title>Call 360 360° Web Viewer</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   body{background:#090C11;color:#F1F5F9;font-family:system-ui,-apple-system,sans-serif;overflow:hidden;height:100vh;display:flex;flex-direction:column}
@@ -297,7 +297,7 @@ class LanWebViewerServer(
 </head>
 <body>
 <header>
-  <div class="brand"><span class="dot"></span> SphereCast 360° Live</div>
+  <div class="brand"><span class="dot"></span> Call 360 360° Live</div>
   <div class="meta" id="meta">Connecting...</div>
 </header>
 <div id="stage">

@@ -101,7 +101,7 @@ fun SplashSupportScreen(
     ) {
         AsyncImage(
             model = R.drawable.img_splash_hero,
-            contentDescription = "SphereCast 360 camera splash backdrop",
+            contentDescription = "Call 360 camera splash backdrop",
             placeholder = previewPainter,
             error = previewPainter,
             contentScale = ContentScale.Crop,
@@ -179,7 +179,7 @@ fun SplashSupportScreen(
             // Hero identity & creator coffee card
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "SphereCast",
+                    text = "Call 360",
                     style = MaterialTheme.typography.displayLarge,
                     color = MaterialTheme.colorScheme.onBackground,
                 )

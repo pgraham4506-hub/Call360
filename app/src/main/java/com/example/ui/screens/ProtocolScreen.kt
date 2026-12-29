@@ -80,7 +80,7 @@ fun ProtocolScreen(
 
     val shareSpec: () -> Unit = {
         val spec = buildString {
-            appendLine("SphereCast Technical Architecture — OmniFlow-QUIC (OFQ/1.0)")
+            appendLine("Call 360 Technical Architecture — OmniFlow-QUIC (OFQ/1.0)")
             appendLine("======================================================")
             appendLine("Target Stream: ${settings.preferredResolution} @ ${settings.preferredFps}fps (${settings.preferredCodec})")
             appendLine("Viewport-Adaptive Tiling: ${if (settings.viewportTilingEnabled) "4x6 HEVC/AV1 Grid (saves ~58% bitrate)" else "Full Equirectangular"}")
@@ -346,6 +346,26 @@ fun ProtocolScreen(
                 Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Export & Share Full Technical Spec")
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = {
+                    runCatching {
+                        context.startActivity(
+                            Intent.createChooser(
+                                Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_SUBJECT, "Call 360 Relay Server (Node.js)")
+                                    putExtra(Intent.EXTRA_TEXT, com.example.network.OmniFlowRelayClient.RELAY_SERVER_SNIPPET.trim())
+                                },
+                                "Share Relay Server Code",
+                            ),
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().testTag("share_relay_server_button"),
+            ) {
+                Text("Export Deployable Relay Server (Node.js)")
             }
             Spacer(Modifier.height(18.dp))
         }
