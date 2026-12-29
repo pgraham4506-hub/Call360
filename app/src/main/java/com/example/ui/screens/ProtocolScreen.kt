@@ -20,7 +20,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Share
@@ -35,7 +38,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -57,6 +65,7 @@ fun ProtocolScreen(
     onRotateE2eeKey: () -> Unit,
 ) {
     val context = LocalContext.current
+    var showTechnicalDetails by remember { mutableStateOf(false) }
 
     // Estimate bitrate & latency budget using realistic 360° viewport-adaptive tiled encoding math
     val baseMbps = when (settings.preferredResolution) {
@@ -113,13 +122,55 @@ fun ProtocolScreen(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("SYSTEM ARCHITECTURE & SPEC", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                Text("OmniFlow-QUIC (OFQ/1.0)", style = MaterialTheme.typography.headlineMedium)
+                Text("QUALITY & PRIVACY", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Text("Stream Settings", style = MaterialTheme.typography.headlineMedium)
                 Text(
-                    "Custom low-latency, viewport-adaptive 360° live streaming protocol designed for 4K–8K @ 60fps across Web & Mobile.",
+                    "Pick a video quality preset and manage your private encryption key.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+        }
+
+        // One-tap friendly quality presets
+        item {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Quick Quality Presets", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val isSmooth = settings.preferredResolution == "4K" && settings.preferredFps == 30
+                        val isBalanced = settings.preferredResolution == "4K" && settings.preferredFps == 60
+                        val isUltra = settings.preferredResolution == "8K"
+                        FilterChip(
+                            selected = isSmooth,
+                            onClick = { onUpdateStreamPreset("4K", 30, "H.264", true, true) },
+                            label = { Text("Smooth") },
+                            modifier = Modifier.weight(1f),
+                        )
+                        FilterChip(
+                            selected = isBalanced,
+                            onClick = { onUpdateStreamPreset("4K", 60, "HEVC", true, true) },
+                            label = { Text("Balanced 4K") },
+                            modifier = Modifier.weight(1f),
+                        )
+                        FilterChip(
+                            selected = isUltra,
+                            onClick = { onUpdateStreamPreset("8K", 60, "AV1", true, true) },
+                            label = { Text("Ultra 8K") },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Text(
+                        text = "Est. data: ${"%.1f".format(effectiveMbps)} Mbps • Delay: ~${estimatedLatencyMs}ms • Smart focus saves $savedPercent%",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
 
@@ -165,7 +216,7 @@ fun ProtocolScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Speed, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("4K60 Protocol Configurator", style = MaterialTheme.typography.titleMedium)
+                        Text("Custom Video Options", style = MaterialTheme.typography.titleMedium)
                     }
 
                     // Live readout KPIs
@@ -270,35 +321,47 @@ fun ProtocolScreen(
             }
         }
 
-        // Codec Fallback Workaround Ladder
+        // Expandable Developer / Architecture Details
         item {
-            SpecSectionCard(
-                icon = Icons.Default.SyncAlt,
-                title = "Zero-Failure Codec Workaround Ladder",
-                accent = CoffeeAmber,
-                items = listOf(
-                    "Tier 1 (Preferred)" to "AV1 Main10 Hardware Encoder (lowest bitrate for 4K60 / 8K)",
-                    "Tier 2 (Auto-fallback)" to "HEVC / H.265 Main10 Hardware — supported across modern phones & Apple Silicon",
-                    "Tier 3 (Compatibility)" to "H.264 High Profile Software / Low-latency WebRTC SFU fallback",
-                    "Tier 4 (Emergency)" to "Adaptive Motion-JPEG + Opus audio direct LAN/QUIC relay (works even when codecs crash)",
-                ),
-            )
-        }
-
-        // Cross-Platform Web & Mobile Stack
-        item {
-            SpecSectionCard(
-                icon = Icons.Default.Web,
-                title = "Web & Mobile Viewer Architecture",
-                accent = MaterialTheme.colorScheme.primary,
-                items = listOf(
-                    "Transport" to "QUIC + WebTransport (sub-200ms head-of-line free multiplexing) with WebRTC ICE/TURN fallback",
-                    "Web Viewer" to "WebCodecs API decoder + WebGPU/WebGL2 equirectangular sphere shader + WebXR VR headset support",
-                    "Android Client" to "MediaCodec low-latency surface decode + OpenGL ES / Compose spherical viewport + SensorManager gyro",
-                    "iOS Client" to "VideoToolbox decode + Metal 360° sphere shader + CallKit self-managed VoIP signaling",
-                    "Stickers Sync" to "Lightweight CRDT JSON data channel over QUIC streams broadcasting (yaw, pitch, stickerId, reactions)",
-                ),
-            )
+            TextButton(
+                onClick = { showTechnicalDetails = !showTechnicalDetails },
+                modifier = Modifier.fillMaxWidth().testTag("toggle_technical_details_button"),
+            ) {
+                Icon(
+                    imageVector = if (showTechnicalDetails) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(if (showTechnicalDetails) "Hide Developer & Protocol Details" else "Show Developer & Protocol Details")
+            }
+            AnimatedVisibility(visible = showTechnicalDetails) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SpecSectionCard(
+                        icon = Icons.Default.SyncAlt,
+                        title = "Auto Backup Video Quality",
+                        accent = CoffeeAmber,
+                        items = listOf(
+                            "Tier 1 (Preferred)" to "AV1 Main10 Hardware Encoder (lowest bitrate for 4K60 / 8K)",
+                            "Tier 2 (Auto-fallback)" to "HEVC / H.265 Main10 Hardware — supported across modern phones & Apple Silicon",
+                            "Tier 3 (Compatibility)" to "H.264 High Profile Software / Low-latency WebRTC SFU fallback",
+                            "Tier 4 (Emergency)" to "Adaptive Motion-JPEG + Opus audio direct LAN/QUIC relay (works even when codecs crash)",
+                        ),
+                    )
+                    SpecSectionCard(
+                        icon = Icons.Default.Web,
+                        title = "Web & Mobile Architecture",
+                        accent = MaterialTheme.colorScheme.primary,
+                        items = listOf(
+                            "Transport" to "QUIC + WebTransport (sub-200ms head-of-line free multiplexing) with WebRTC ICE/TURN fallback",
+                            "Web Viewer" to "WebCodecs API decoder + WebGPU/WebGL2 equirectangular sphere shader + WebXR VR headset support",
+                            "Android Client" to "MediaCodec low-latency surface decode + OpenGL ES / Compose spherical viewport + SensorManager gyro",
+                            "iOS Client" to "VideoToolbox decode + Metal 360° sphere shader + CallKit self-managed VoIP signaling",
+                            "Stickers Sync" to "Lightweight CRDT JSON data channel over QUIC streams broadcasting (yaw, pitch, stickerId, reactions)",
+                        ),
+                    )
+                }
+            }
         }
 
         // Security / E2EE Card
@@ -339,33 +402,36 @@ fun ProtocolScreen(
 
         // Export spec button
         item {
-            Button(
-                onClick = shareSpec,
-                modifier = Modifier.fillMaxWidth().testTag("share_architecture_spec_button"),
-            ) {
-                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Export & Share Full Technical Spec")
-            }
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(
-                onClick = {
-                    runCatching {
-                        context.startActivity(
-                            Intent.createChooser(
-                                Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_SUBJECT, "Call 360 Relay Server (Node.js)")
-                                    putExtra(Intent.EXTRA_TEXT, com.example.network.OmniFlowRelayClient.RELAY_SERVER_SNIPPET.trim())
-                                },
-                                "Share Relay Server Code",
-                            ),
-                        )
+            AnimatedVisibility(visible = showTechnicalDetails) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = shareSpec,
+                        modifier = Modifier.fillMaxWidth().testTag("share_architecture_spec_button"),
+                    ) {
+                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Share Technical Spec")
                     }
-                },
-                modifier = Modifier.fillMaxWidth().testTag("share_relay_server_button"),
-            ) {
-                Text("Export Deployable Relay Server (Node.js)")
+                    OutlinedButton(
+                        onClick = {
+                            runCatching {
+                                context.startActivity(
+                                    Intent.createChooser(
+                                        Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_SUBJECT, "Call 360 Relay Server (Node.js)")
+                                            putExtra(Intent.EXTRA_TEXT, com.example.network.OmniFlowRelayClient.RELAY_SERVER_SNIPPET.trim())
+                                        },
+                                        "Share Relay Server Code",
+                                    ),
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().testTag("share_relay_server_button"),
+                    ) {
+                        Text("Export Room Server (Node.js)")
+                    }
+                }
             }
             Spacer(Modifier.height(18.dp))
         }

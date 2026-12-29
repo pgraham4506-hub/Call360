@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddReaction
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.Lock
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.PersonRemove
 import androidx.compose.material.icons.filled.PhoneCallback
 import androidx.compose.material.icons.filled.PhoneMissed
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarOutline
@@ -63,8 +65,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.CallRecordEntity
@@ -101,6 +105,7 @@ fun CallsScreen(
     onGoLive: () -> Unit,
 ) {
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     var showAddSheet by remember { mutableStateOf(false) }
     var selectedFilter by remember { mutableStateOf("ALL") }
     var relayUrl by remember(settings.relayServerUrl) { mutableStateOf(settings.relayServerUrl) }
@@ -180,10 +185,10 @@ fun CallsScreen(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("LIVE CALL & VIEWERS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                Text("Call Roster & History", style = MaterialTheme.typography.headlineMedium)
+                Text("CALLS & VIEWERS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Text("Call People & History", style = MaterialTheme.typography.headlineMedium)
                 Text(
-                    "Manage viewers, mute mics or reactions, call back, and share recordings.",
+                    "Invite friends, manage viewers, call back, and share saved videos.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -237,57 +242,99 @@ fun CallsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = when (val s = liveState.relayState) {
-                                    is RelayConnectionState.Connected -> "Internet Relay LIVE • ${s.roomCode} (${s.rttMs}ms)"
-                                    is RelayConnectionState.Connecting -> "Connecting to Relay..."
-                                    is RelayConnectionState.Error -> "Relay Error"
-                                    RelayConnectionState.Disconnected -> "Cross-Internet Calling (WSS/SFrame Relay)"
-                                },
-                                style = MaterialTheme.typography.titleSmall,
-                                color = when {
-                                    relayConnected -> VerifiedEmerald
-                                    relayError != null -> SignalCoral
-                                    else -> MaterialTheme.colorScheme.primary
-                                },
-                            )
-                            Text(
-                                text = relayError ?: "Connect to any wss:// relay server for E2EE calls & sticker sync over the internet.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                                Text(
+                                    text = when (val s = liveState.relayState) {
+                                        is RelayConnectionState.Connected -> "Online Room Live • ${s.roomCode} (${s.rttMs}ms)"
+                                        is RelayConnectionState.Connecting -> "Joining Room..."
+                                        is RelayConnectionState.Error -> "Could Not Connect"
+                                        RelayConnectionState.Disconnected -> "Online Video Room"
+                                    },
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = when {
+                                        relayConnected -> VerifiedEmerald
+                                        relayError != null -> SignalCoral
+                                        else -> MaterialTheme.colorScheme.primary
+                                    },
+                                )
+                                Text(
+                                    text = relayError ?: "Share a room code so friends can join your encrypted 360° call from anywhere.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
-                    }
 
-                    OutlinedTextField(
-                        value = relayUrl,
-                        onValueChange = { relayUrl = it },
-                        label = { Text("Relay Server URL (wss://your-host)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth().testTag("relay_url_input"),
-                    )
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(
-                            value = roomCode,
-                            onValueChange = { roomCode = it.uppercase().take(8) },
-                            label = { Text("Room Code") },
+                            value = relayUrl,
+                            onValueChange = { relayUrl = it },
+                            label = { Text("Server link") },
+                            placeholder = { Text("wss://your-server.example.com") },
                             singleLine = true,
-                            modifier = Modifier.weight(1f).testTag("relay_room_input"),
+                            modifier = Modifier.fillMaxWidth().testTag("relay_url_input"),
                         )
-                        Button(
-                            onClick = {
-                                if (relayConnected || relayConnecting) onDisconnectRelay()
-                                else onConnectRelay(relayUrl, roomCode)
-                            },
-                            modifier = Modifier.testTag("relay_connect_button"),
-                        ) {
-                            Text(if (relayConnected || relayConnecting) "Leave" else "Join")
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                value = roomCode,
+                                onValueChange = { roomCode = it.uppercase().take(8) },
+                                label = { Text("Room Code") },
+                                trailingIcon = {
+                                    Row {
+                                        IconButton(
+                                            onClick = { clipboard.setText(AnnotatedString(roomCode)) },
+                                        ) {
+                                            Icon(Icons.Default.ContentCopy, contentDescription = "Copy room code", modifier = Modifier.size(18.dp))
+                                        }
+                                        IconButton(
+                                            onClick = { roomCode = OmniFlowRelayClient.generateRoomCode() },
+                                        ) {
+                                            Icon(Icons.Default.Refresh, contentDescription = "New room code", modifier = Modifier.size(18.dp))
+                                        }
+                                    }
+                                },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f).testTag("relay_room_input"),
+                            )
+                            Button(
+                                onClick = {
+                                    if (relayConnected || relayConnecting) onDisconnectRelay()
+                                    else onConnectRelay(relayUrl, roomCode)
+                                },
+                                modifier = Modifier.testTag("relay_connect_button"),
+                            ) {
+                                Text(if (relayConnected || relayConnecting) "Leave" else "Join")
+                            }
+                        }
+
+                        if (roomCode.isNotBlank()) {
+                            OutlinedButton(
+                                onClick = {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent.createChooser(
+                                                Intent(Intent.ACTION_SEND).apply {
+                                                    type = "text/plain"
+                                                    putExtra(
+                                                        Intent.EXTRA_TEXT,
+                                                        "Join my private Call 360 room!\nRoom Code: $roomCode" +
+                                                            if (relayUrl.isNotBlank()) "\nServer: $relayUrl" else "",
+                                                    )
+                                                },
+                                                "Share Room Code",
+                                            ),
+                                        )
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth().testTag("share_room_code_button"),
+                            ) {
+                                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Share Room Code ($roomCode)")
+                            }
                         }
                     }
                 }
             }
-        }
 
         // Real Embedded LAN Web Viewer Server Card
         item {
@@ -309,15 +356,15 @@ fun CallsScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (liveState.isWebServerRunning) "Web Viewer Server LIVE" else "Live HTML5 Web Viewer (LAN)",
+                                text = if (liveState.isWebServerRunning) "Browser Link Live" else "Watch in Any Browser",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = if (liveState.isWebServerRunning) VerifiedEmerald else MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
                                 text = if (liveState.isWebServerRunning) {
-                                    "${liveState.webViewerUrl} • ${liveState.webViewerCount} connected"
+                                    "${liveState.webViewerUrl} • ${liveState.webViewerCount} watching"
                                 } else {
-                                    "Let any browser on your Wi-Fi pan, zoom & drop live stickers."
+                                    "Let anyone on your Wi-Fi watch in a web browser — no app needed."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -368,9 +415,9 @@ fun CallsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Answer-with-360° Call Flow", style = MaterialTheme.typography.titleSmall)
+                        Text("Try an Incoming 360° Call", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "Preview answering an incoming call with your live 360° stream. Uses zero-permission ACTION_DIAL for callbacks (Creator Program compliant).",
+                            "Preview how answering a call with your live 360° camera looks.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -382,7 +429,7 @@ fun CallsScreen(
                             onGoLive()
                         },
                     ) {
-                        Text("Test")
+                        Text("Preview")
                     }
                 }
             }

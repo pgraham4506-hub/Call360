@@ -362,7 +362,7 @@ fun LiveStudioScreen(
                     modifier = Modifier.clickable { onOpenCameras() },
                 ) {
                     Text(
-                        text = "No camera paired — drag to explore 360° preview • Tap to link WLAN camera",
+                        text = "Drag to look around • Tap here to connect a camera",
                         style = MaterialTheme.typography.labelSmall,
                         color = CoffeeAmber,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -882,7 +882,7 @@ private fun IncomingCallSheet(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
-                    text = "Source: $cameraLabel • Preview incoming call sheet (uses zero-permission ACTION_DIAL for system callbacks).",
+                    text = "Camera: $cameraLabel • Tap Answer 360° to share your view, or call back with your phone app.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(12.dp),

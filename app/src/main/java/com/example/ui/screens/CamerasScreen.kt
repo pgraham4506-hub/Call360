@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BatteryStd
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -68,6 +69,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -159,17 +161,17 @@ fun CamerasScreen(
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
-                            text = "WLAN CLIENT MODE",
+                            text = "360° CAMERAS",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )
                         Text(
-                            text = "360° Camera Hub",
+                            text = "Connect Your Camera",
                             style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.onBackground,
                         )
                         Text(
-                            text = "Ricoh Theta • Insta360 • GoPro MAX • Kandao • OSC / RTSP",
+                            text = "Works with Ricoh Theta, Insta360, GoPro MAX, Kandao & more",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -205,11 +207,15 @@ fun CamerasScreen(
                             Spacer(Modifier.width(10.dp))
                             Column {
                                 Text(
-                                    text = if (liveState.isWifiConnected) "Wi-Fi Ready for Client Mode" else "Connect to Wi-Fi LAN",
+                                    text = if (liveState.isWifiConnected) "Wi-Fi Connected" else "Turn On Wi-Fi First",
                                     style = MaterialTheme.typography.titleSmall,
                                 )
                                 Text(
-                                    text = "Device IP: ${liveState.localIpAddress}",
+                                    text = if (liveState.isWifiConnected) {
+                                        "Ready to find cameras nearby"
+                                    } else {
+                                        "Join the same Wi-Fi as your camera"
+                                    },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -221,7 +227,11 @@ fun CamerasScreen(
                     }
 
                     Text(
-                        text = lanStatusText,
+                        text = if (liveState.connectedCamera == null && !isScanning && discoveredDevices.isEmpty()) {
+                            "1. Turn on your camera's Wi-Fi  •  2. Tap Find Cameras  •  3. Press Connect"
+                        } else {
+                            lanStatusText
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -237,7 +247,7 @@ fun CamerasScreen(
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(Modifier.width(6.dp))
-                            Text(if (isScanning) "Stop Scan" else "Scan WLAN")
+                            Text(if (isScanning) "Stop Search" else "Find Cameras")
                         }
                         OutlinedButton(
                             onClick = {
@@ -251,7 +261,7 @@ fun CamerasScreen(
                         ) {
                             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Add Manual IP")
+                            Text("Add Manually")
                         }
                     }
                 }
@@ -285,11 +295,11 @@ fun CamerasScreen(
                             Spacer(Modifier.width(10.dp))
                             Column {
                                 Text(
-                                    text = "Remote Access (Different Network)",
+                                    text = "Connect From Anywhere",
                                     style = MaterialTheme.typography.titleSmall,
                                 )
                                 Text(
-                                    text = "Connect via HTTPS/WSS/RTSP URL or Tailscale/WireGuard VPN",
+                                    text = "Reach a camera on another Wi-Fi or mobile network",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -301,7 +311,7 @@ fun CamerasScreen(
                         Button(
                             onClick = {
                                 prefillName = "Remote 360° Camera"
-                                prefillHost = "https://"
+                                prefillHost = ""
                                 prefillPort = "443"
                                 prefillMode = ConnectionMode.REMOTE_HTTPS
                                 showAddSheet = true
@@ -310,7 +320,7 @@ fun CamerasScreen(
                         ) {
                             Icon(Icons.Default.Public, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Remote URL")
+                            Text("Paste Link")
                         }
                         OutlinedButton(
                             onClick = { showVpnGuide = !showVpnGuide },
@@ -339,24 +349,24 @@ fun CamerasScreen(
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Text(
-                                    text = "Tailscale / WireGuard Mesh VPN Setup",
+                                    text = "Easy 3-Step Remote Setup",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.primary,
                                 )
                                 VpnGuideStep(
                                     step = "1",
-                                    text = "Keep the 360° camera connected to a home router or phone hotspot in Client Mode (avoid public port forwarding).",
+                                    text = "Leave your camera connected to home Wi-Fi or a hotspot.",
                                 )
                                 VpnGuideStep(
                                     step = "2",
-                                    text = "Install Tailscale or WireGuard on your phone and on a subnet router/device sharing the camera's Wi-Fi.",
+                                    text = "Install a free private VPN (like Tailscale) on both devices so they act like they're on the same Wi-Fi.",
                                 )
                                 VpnGuideStep(
                                     step = "3",
-                                    text = "Tap Add Manual IP, select Mesh VPN, and enter the camera's private IP (e.g. 100.x.x.x or subnet-routed LAN IP).",
+                                    text = "Tap the button below and paste your camera's private address.",
                                 )
                                 Text(
-                                    text = "Tip: For one-way live viewing without a VPN, keep a device on the camera's Wi-Fi connected to your WSS Relay room in the Calls tab.",
+                                    text = "Tip: Just want friends to watch? Share a room code from the Calls tab instead — no VPN needed.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = CoffeeAmber,
                                 )
@@ -570,7 +580,7 @@ private fun CameraProfileCard(
                     Column {
                         Text(camera.name, style = MaterialTheme.typography.titleSmall)
                         Text(
-                            text = "${camera.cameraBrand.protocolLabel} • ${camera.mode.label}",
+                            text = "${camera.cameraBrand.displayName} • ${friendlyModeLabel(camera.mode)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -592,9 +602,9 @@ private fun CameraProfileCard(
                     else -> ""
                 }
                 Text(
-                    text = "$displayScheme${camera.host}:${camera.port}${camera.streamPath}",
+                    text = "$displayScheme${camera.host}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 camera.batteryPercent?.let { pct ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -623,13 +633,7 @@ private fun CameraProfileCard(
                             )
                             Spacer(Modifier.width(8.dp))
                         }
-                        Text(
-                            when {
-                                isProbing -> "Probing..."
-                                camera.mode.isRemote -> "Connect Remote"
-                                else -> "Connect Client Mode"
-                            },
-                        )
+                        Text(if (isProbing) "Connecting..." else "Connect")
                     }
                 }
             }
@@ -663,6 +667,13 @@ private fun VpnGuideStep(step: String, text: String) {
     }
 }
 
+private fun friendlyModeLabel(mode: ConnectionMode): String = when (mode) {
+    ConnectionMode.WLAN_CLIENT -> "Same Wi-Fi"
+    ConnectionMode.DIRECT_AP -> "Camera Hotspot"
+    ConnectionMode.REMOTE_VPN -> "Private VPN"
+    ConnectionMode.REMOTE_HTTPS -> "Web Link"
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddCameraSheet(
@@ -673,15 +684,22 @@ private fun AddCameraSheet(
     onDismiss: () -> Unit,
     onSave: (String, CameraBrand, String, Int, String, ConnectionMode) -> Unit,
 ) {
+    val clipboard = LocalClipboardManager.current
     var selectedBrand by remember { mutableStateOf(CameraBrand.RICOH_THETA) }
     var selectedMode by remember { mutableStateOf(initialMode) }
-    var name by remember { mutableStateOf(initialName.ifBlank { "${selectedBrand.displayName} LAN" }) }
+    var showAdvanced by remember { mutableStateOf(false) }
+    var name by remember {
+        mutableStateOf(
+            initialName.ifBlank {
+                if (initialMode.isRemote) "${selectedBrand.displayName} Remote" else selectedBrand.displayName
+            },
+        )
+    }
     var host by remember {
         mutableStateOf(
             when {
                 initialHost.isNotBlank() -> initialHost
-                initialMode == ConnectionMode.REMOTE_HTTPS -> "https://"
-                initialMode == ConnectionMode.REMOTE_VPN -> ""
+                initialMode.isRemote -> ""
                 else -> selectedBrand.defaultIp
             },
         )
@@ -711,10 +729,11 @@ private fun AddCameraSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                text = if (selectedMode.isRemote) "Add Remote 360° Camera" else "Pair 360° Camera",
+                text = if (selectedMode.isRemote) "Connect a Remote Camera" else "Add a 360° Camera",
                 style = MaterialTheme.typography.headlineSmall,
             )
-            Text("Connection mode", style = MaterialTheme.typography.labelLarge)
+
+            Text("Where is your camera?", style = MaterialTheme.typography.labelLarge)
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -727,24 +746,24 @@ private fun AddCameraSheet(
                             when (mode) {
                                 ConnectionMode.REMOTE_HTTPS -> {
                                     if (port == selectedBrand.defaultPort.toString() || port == "80") port = "443"
-                                    if (!host.contains("://")) host = "https://"
+                                    if (host == selectedBrand.defaultIp) host = ""
                                 }
                                 ConnectionMode.REMOTE_VPN -> {
                                     if (port == "443") port = selectedBrand.defaultPort.toString()
-                                    if (host == "https://") host = ""
+                                    if (host == selectedBrand.defaultIp) host = ""
                                 }
                                 else -> {
                                     if (port == "443") port = selectedBrand.defaultPort.toString()
-                                    if (host == "https://") host = selectedBrand.defaultIp
+                                    if (host.isBlank()) host = selectedBrand.defaultIp
                                 }
                             }
                         },
-                        label = { Text(mode.label) },
+                        label = { Text(friendlyModeLabel(mode)) },
                     )
                 }
             }
 
-            Text("Camera brand / protocol", style = MaterialTheme.typography.labelLarge)
+            Text("Camera brand", style = MaterialTheme.typography.labelLarge)
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -754,7 +773,9 @@ private fun AddCameraSheet(
                         selected = selectedBrand == brand,
                         onClick = {
                             selectedBrand = brand
-                            if (initialName.isBlank()) name = "${brand.displayName} ${if (selectedMode.isRemote) "Remote" else "LAN"}"
+                            if (initialName.isBlank()) {
+                                name = if (selectedMode.isRemote) "${brand.displayName} Remote" else brand.displayName
+                            }
                             if (!selectedMode.isRemote && initialHost.isBlank()) host = brand.defaultIp
                             if (selectedMode != ConnectionMode.REMOTE_HTTPS && initialPort.isBlank()) port = brand.defaultPort.toString()
                             path = brand.defaultPath
@@ -767,50 +788,85 @@ private fun AddCameraSheet(
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Camera Label") },
+                label = { Text("Nickname") },
+                placeholder = { Text("e.g. Living Room Camera") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = host,
-                    onValueChange = { host = it },
-                    label = {
-                        Text(
-                            when (selectedMode) {
-                                ConnectionMode.REMOTE_HTTPS -> "Full URL (https:// / wss:// / rtsp://)"
-                                ConnectionMode.REMOTE_VPN -> "VPN Private IP (100.x.x.x)"
-                                else -> "Camera IP / Host"
-                            },
-                        )
-                    },
-                    placeholder = {
-                        Text(
-                            when (selectedMode) {
-                                ConnectionMode.REMOTE_HTTPS -> "https://cam.example.com"
-                                ConnectionMode.REMOTE_VPN -> "100.64.0.12"
-                                else -> selectedBrand.defaultIp
-                            },
-                        )
-                    },
-                    singleLine = true,
-                    modifier = Modifier.weight(2f).testTag("camera_host_input"),
-                )
-                OutlinedTextField(
-                    value = port,
-                    onValueChange = { port = it.filter(Char::isDigit) },
-                    label = { Text("Port") },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                )
-            }
+
             OutlinedTextField(
-                value = path,
-                onValueChange = { path = it },
-                label = { Text("API / Stream Path") },
+                value = host,
+                onValueChange = { host = it },
+                label = {
+                    Text(
+                        when (selectedMode) {
+                            ConnectionMode.REMOTE_HTTPS -> "Camera Web Link"
+                            ConnectionMode.REMOTE_VPN -> "VPN Camera Address"
+                            else -> "Camera Wi-Fi Address"
+                        },
+                    )
+                },
+                placeholder = {
+                    Text(
+                        when (selectedMode) {
+                            ConnectionMode.REMOTE_HTTPS -> "https://my-camera.example.com"
+                            ConnectionMode.REMOTE_VPN -> "100.64.0.12"
+                            else -> selectedBrand.defaultIp
+                        },
+                    )
+                },
+                trailingIcon = {
+                    IconButton(
+                        onClick = {
+                            val pasted = clipboard.getText()?.text?.trim().orEmpty()
+                            if (pasted.isNotBlank()) {
+                                host = pasted
+                            }
+                        },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ContentPaste,
+                            contentDescription = "Paste camera link or address",
+                        )
+                    }
+                },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().testTag("camera_host_input"),
             )
+
+            TextButton(
+                onClick = { showAdvanced = !showAdvanced },
+                modifier = Modifier.align(Alignment.Start),
+            ) {
+                Icon(
+                    imageVector = if (showAdvanced) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(if (showAdvanced) "Hide advanced settings" else "Advanced settings (port & path)")
+            }
+
+            AnimatedVisibility(visible = showAdvanced) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = port,
+                            onValueChange = { port = it.filter(Char::isDigit) },
+                            label = { Text("Port (auto)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = path,
+                            onValueChange = { path = it },
+                            label = { Text("Stream Path (auto)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(2f),
+                        )
+                    }
+                }
+            }
 
             Surface(
                 shape = RoundedCornerShape(12.dp),
@@ -818,8 +874,8 @@ private fun AddCameraSheet(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 val guideText = when (selectedMode) {
-                    ConnectionMode.REMOTE_HTTPS -> "Paste an HTTPS, WSS, RTSP, or RTSPS URL (e.g. a Cloudflare Tunnel or reverse proxy in front of your camera). Full URLs are auto-parsed on save."
-                    ConnectionMode.REMOTE_VPN -> "Connect both devices to the same Tailscale or WireGuard tailnet, then enter the camera's private VPN IP or subnet-routed address."
+                    ConnectionMode.REMOTE_HTTPS -> "Just paste your camera's https:// link above — we handle the port and path automatically."
+                    ConnectionMode.REMOTE_VPN -> "Make sure your private VPN (like Tailscale) is turned on, then paste the camera's private address."
                     else -> selectedBrand.wlanGuide
                 }
                 Text(
@@ -857,9 +913,10 @@ private fun AddCameraSheet(
                     }
                     onSave(name, selectedBrand, finalHost, finalPort, finalPath, selectedMode)
                 },
+                enabled = host.isNotBlank(),
                 modifier = Modifier.fillMaxWidth().testTag("save_and_connect_camera_button"),
             ) {
-                Text(if (selectedMode.isRemote) "Save & Test Remote Connection" else "Save & Probe Connection")
+                Text("Save & Connect")
             }
         }
     }

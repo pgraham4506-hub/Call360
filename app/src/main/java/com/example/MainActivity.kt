@@ -73,7 +73,7 @@ enum class StudioDestination(
     CAMERAS("cameras", "Cameras", Icons.Filled.CameraAlt, Icons.Outlined.CameraAlt),
     CALLS("calls", "Calls", Icons.Filled.Call, Icons.Outlined.Call),
     STICKERS("stickers", "Stickers", Icons.Filled.AddReaction, Icons.Outlined.AddReaction),
-    PROTOCOL("protocol", "Protocol", Icons.Filled.Hub, Icons.Outlined.Hub),
+    PROTOCOL("protocol", "Quality", Icons.Filled.Hub, Icons.Outlined.Hub),
 }
 
 class MainActivity : ComponentActivity() {
