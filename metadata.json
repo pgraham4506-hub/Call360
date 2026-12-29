@@ -1,0 +1,6 @@
+{
+  "name": "SphereCast",
+  "description": "Universal 360-degree camera WLAN client, low-latency live video calling studio with interactive photo stickers, end-to-end encryption blueprint, and creator coffee splash links.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

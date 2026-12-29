@@ -1,0 +1,23 @@
+<resources>
+    <string name="app_name">SphereCast</string>
+    <string name="tagline">360° Live Camera Calls</string>
+    <string name="nav_live">Live</string>
+    <string name="nav_cameras">Cameras</string>
+    <string name="nav_calls">Calls</string>
+    <string name="nav_stickers">Stickers</string>
+    <string name="nav_protocol">Protocol</string>
+    <string name="splash_enter_studio">Enter Live Studio</string>
+    <string name="splash_support_title">Shout Me a Coffee</string>
+    <string name="splash_support_subtitle">Keep low-latency 360° streaming independent &amp; ad-free</string>
+    <string name="cd_app_logo">SphereCast 360 logo</string>
+    <string name="cd_coffee_support">Open creator coffee support page</string>
+    <string name="cd_e2ee_shield">End-to-end encryption details</string>
+    <string name="cd_gyro_toggle">Toggle gyroscope head tracking</string>
+    <string name="cd_reset_view">Reset 360 camera view</string>
+    <string name="cd_mic_toggle">Toggle microphone</string>
+    <string name="cd_record_toggle">Toggle session recording</string>
+    <string name="cd_share_stream">Share 360 stream invite</string>
+    <string name="cd_drop_sticker">Pin photo sticker into 360 view</string>
+    <string name="cd_simulate_call">Preview incoming 360 call</string>
+    <string name="cd_participants">Manage call viewers</string>
+</resources>
